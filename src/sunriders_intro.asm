@@ -1,6 +1,6 @@
 ; ============================================================================
-; THE SUNRIDERS - Commodore 64 Intro (6510 Assembler)
-; Music: "Cool Times II" by Felix Schmidt (1987)
+; THE SUNRIDERS - "SOLAR OVERDRIVE" 4-Part 3D Commodore 64 Demo (6510 ASM)
+; Music: "Deadhead" by Felix Schmidt (1987)
 ; ============================================================================
 
 !include "constants.asm"
@@ -20,49 +20,32 @@ start:
     ldx #$FF
     txs
 
-    ; Disable CIA 1 & CIA 2 interrupts
     lda #$7F
     sta $dc0d
     sta $dd0d
     lda $dc0d
     lda $dd0d
 
-    ; Map RAM at $A000-$BFFF and $E000-$FFFF, keep I/O at $D000-$DFFF
+    ; All RAM at $A000-$BFFF & $E000-$FFFF, I/O at $D000-$DFFF
     lda #$35
     sta $01
 
-    ; Clear intro ZP variables ($02..$2A)
+    ; Clear ZP ($02..$4F)
     lda #$00
     ldx #$02
 clr_zp:
     sta $00,x
     inx
-    cpx #$2B
+    cpx #$50
     bne clr_zp
 
-    ; Relocate Cool_Times_II.sid ($7000..$9BFF -> $A000..$CBFF, 44 pages)
-    lda #<SID_SRC
-    sta ptr_lo
+    ; Step A: Relocate Deadhead.sid ($7400..$9FFF -> $A000..$CBFF, 44 pages)
     lda #>SID_SRC
-    sta ptr_hi
-    lda #<SID_DST
-    sta tmp0
-    lda #>SID_DST
-    sta tmp1
-    ldx #$2C
-copy_sid_page:
-    ldy #$00
-copy_sid_byte:
-    lda (ptr_lo),y
-    sta (tmp0),y
-    iny
-    bne copy_sid_byte
-    inc ptr_hi
-    inc tmp1
-    dex
-    bne copy_sid_page
+    ldx #>SID_DST
+    ldy #$2C
+    jsr copy_pages
 
-    ; Clear SID runtime BSS workspace ($CC00..$CEFF)
+    ; Clear SID BSS ($CC00..$CEFF)
     lda #$00
     tay
 clr_sid_bss:
@@ -72,7 +55,27 @@ clr_sid_bss:
     iny
     bne clr_sid_bss
 
-    ; Clear Text Screen ($4000..$43E7) to space ($20) & Color RAM ($D800..$DBE7) to $00
+    ; Step B: Relocate 3D Cube table ($6900..$6EFF -> $E000..$E5FF, 6 pages)
+    lda #>CUBE3D_SRC
+    ldx #>CUBE3D_BASE
+    ldy #$06
+    jsr copy_pages
+
+    ; Step C: Relocate Font #3 2x2 Multicolor ($3800..$3FFF -> $7000..$77FF, 8 pages)
+    lda #>FONT3_SRC
+    ldx #>FONT3
+    ldy #$08
+    jsr copy_pages
+
+    ; Clear rest of VIC Bank 1 ($6900..$6FFF & $7800..$7FFF)
+    lda #$69
+    ldy #$07
+    jsr zero_pages
+    lda #$78
+    ldy #$08
+    jsr zero_pages
+
+    ; Clear Text Screen ($4000..$43E7) & Color RAM ($D800..$DBE7)
     ldx #$00
 clr_scr:
     lda #$20
@@ -108,34 +111,27 @@ copy_logo_p2:
     cpx #$18
     bne copy_logo_p2
 
-    ; Initialize static text rows (11, 12, 13)
-    ldx #$27
-init_rows:
-    lda info_line_1_txt,x
-    sta ROW11,x
-    lda info_line_2_txt,x
-    sta ROW12,x
-    lda vu_template_txt,x
-    sta ROW13,x
-    lda #$0F
-    sta COL13,x
-    dex
-    bpl init_rows
-
-    ; Initialize scroller & effect state
+    ; Initialize Scroller & FX State
     lda #$07
     sta scroll_x
+    sta sc2x2_x
     lda #$C7
     sta scroll_x_reg
+    lda #$D7
+    sta sc2x2_reg
     lda #$02
     sta scroll_speed
+
     lda #<main_scrolltext
     sta scroll_ptr_lo
     lda #>main_scrolltext
     sta scroll_ptr_hi
 
-    lda #$00
-    sta rev_x
+    lda #<scroll2x2_text
+    sta sc2x2_ptr_lo
+    lda #>scroll2x2_text
+    sta sc2x2_ptr_hi
+
     lda #$C0
     sta rev_x_reg
     lda #<rev_scrolltext
@@ -156,41 +152,30 @@ init_rows:
     ora #$02
     sta $dd00
 
-    ; Configure 8 Multicolor Sprites (0..3 in front of text, 4..7 behind text!)
+    ; Configure 8 Multicolor Sprites
     lda #$FF
     sta $d01c
     lda #$00
     sta $d017
     sta $d01d
-    lda #$F0
-    sta $d01b
-    lda #$08
+    lda #$09                ; Copper/Brown bevel shadow
     sta $d025
-    lda #$01
+    lda #$01                ; White specular highlight
     sta $d026
-    ldx #$07
-init_spr_cols:
-    lda sprite_colors_tab,x
-    sta $d027,x
-    dex
-    bpl init_spr_cols
 
-    ; Pre-populate first frame buffers
+    ; Setup initial Part 0
+    jsr setup_part
+    lda #$00
+    sta flash_timer
     jsr render_copper_bars
     jsr update_color_wash
-    jsr update_sprites
+    lda #>CUBE3D_BASE
+    jsr update_zsorted_3d
 
-    ; Initialize Cool_Times_II.sid + CIA 1 Timer A (35.64 Hz, no CIA IRQ)
-    lda #$00
-    sta $dc04
-    lda #$6C
-    sta $dc05
+    ; Initialize Deadhead.sid (Felix Schmidt, 1987)
     lda #$00
     jsr SID_INIT
     jsr SID_PLAY
-    lda #$11
-    sta $dc0e
-    lda $dc0d
 
     ; Install Raster IRQ 1 at line $28 (40)
     lda #$00
@@ -216,28 +201,113 @@ main_loop:
     lda #$00
     sta frame_flag
 
+    lda current_part
+    bne ml_not_p0
+
+    ; --- PART 0: 3D Vector Cube + 1x2 Water Reflection ---
     jsr render_copper_bars
     jsr update_main_scroll
+    lda #>CUBE3D_BASE
+    jsr update_zsorted_3d
+    jmp ml_common
+
+ml_not_p0:
+    cmp #$01
+    bne ml_not_p1
+
+    ; --- PART 1: 3D Perspective Wireframe Crystal + 2x2 Scroller ---
+    jsr render_wireframe_3d
+    jsr update_scroll_2x2
+    jmp ml_common
+
+ml_not_p1:
+    cmp #$02
+    bne ml_part3
+
+    ; --- PART 2: 3D Perspective Vortex Tunnel + SUNRIDER Sprites ---
+    jsr render_vortex_tunnel_3d
+    jsr update_scroll_2x2
+    jmp ml_common
+
+ml_part3:
+    ; --- PART 3: 3D DNA Double-Helix + Scene Greetings + 2x2 Scroller ---
+    jsr render_copper_bars
+    lda #>HELIX3D_BASE
+    jsr update_zsorted_3d
+    jsr update_greets_pages
+    jsr update_scroll_2x2
+
+ml_common:
+    jsr update_sid_vu
     jsr update_rev_scroll
     jsr update_color_wash
-    jsr update_sid_vu
-    jsr update_sprites
     jsr update_starfield
     jsr check_input
     jmp main_loop
 
+; Helper: copy Y pages from src_hi=A to dst_hi=X
+copy_pages:
+    sta ptr_hi
+    stx ptr2_hi
+    sty tmp0
+    lda #$00
+    sta ptr_lo
+    sta ptr2_lo
+cp_page:
+    ldy #$00
+cp_byte:
+    lda (ptr_lo),y
+    sta (ptr2_lo),y
+    iny
+    bne cp_byte
+    inc ptr_hi
+    inc ptr2_hi
+    dec tmp0
+    bne cp_page
+    rts
+
+; Helper: zero Y pages starting at dst_hi=A
+zero_pages:
+    sta ptr_hi
+    sty tmp0
+    lda #$00
+    sta ptr_lo
+zp_page:
+    ldy #$00
+    lda #$00
+zp_byte:
+    sta (ptr_lo),y
+    iny
+    bne zp_byte
+    inc ptr_hi
+    dec tmp0
+    bne zp_page
+    rts
+
 !include "irq.asm"
+!include "engine3d.asm"
 !include "effects.asm"
 !include "../build/tables.asm"
 !include "../build/scrolltexts.asm"
 
-* = $3000
+* = $2600
+!include "../build/geo3d.asm"
 logo_screen_src:
     !binary "../build/logo_screen.bin"
 logo_color_src:
     !binary "../build/logo_color.bin"
 copper_buf:
     !fill 32, 0
+dirty_lo:
+    !fill 128, 0
+dirty_hi:
+    !fill 128, 0
+
+* = $3200
+    !binary "../build/helix3d.bin"
+
+* = $3800
+    !binary "../build/font_2x2_shackled.bin"
 
 * = $4800
     !binary "../build/font_1x1.bin"
@@ -251,5 +321,8 @@ copper_buf:
 * = $6000
     !binary "../build/logo_bitmap.bin"
 
-* = $7000
-    !binary "../build/sid_cool_times.bin"
+* = $6900
+    !binary "../build/cube3d.bin"
+
+* = $7400
+    !binary "../build/sid_deadhead.bin"

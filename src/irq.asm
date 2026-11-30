@@ -1,6 +1,8 @@
-; 7-Stage PAL Raster IRQ Chain + Double-IRQ Stabilizer
+; ============================================================================
+; Unified Multi-Part 7-Stage PAL Raster IRQ Chain + Double-IRQ Stabilizer
+; ============================================================================
 
-; --- IRQ 1: Line $28 (40) - Top Copper Frame & Logo Multicolor Mode ---
+; --- IRQ 1: Line $28 (40) - Top Copper Frame & Sunriders Multicolor Logo ---
 irq1:
     sta zp_a
     stx zp_x
@@ -11,23 +13,29 @@ irq1_wait:
     cmp $d012
     bne irq1_wait
 
-    ; 6-line top copper border frame
     ldx #$00
 irq1_bar:
     lda top_bar_pal,x
+    ldy flash_timer
+    beq irq1_nof
+    lda #$01
+irq1_nof:
     sta $d020
     sta $d021
     ldy #$07
 irq1_pad:
     dey
     bne irq1_pad
-    bit $ea
     nop
     inx
     cpx #$07
     bne irq1_bar
 
-    ; Logo Multicolor Bitmap Mode ($4400 screen, $6000 bitmap)
+    lda #$00
+    sta $d020
+    sta $d021
+
+    ; Sunriders Logo Multicolor Bitmap Mode ($4400 screen, $6000 bitmap)
     lda #$3B
     sta $d011
     lda #$D8
@@ -77,14 +85,13 @@ irq2_stable:
     pla
     pla
 
-    ; Wait until active pixels of line 106 finish before switching out of Bitmap Mode!
-    ldx #$05
+    ; Let line 106 finish rendering bottom scanline of Logo cleanly
+    ldx #$03
 irq2_align:
     dex
     bne irq2_align
-    bit $ea
 
-    ; Switch to Hires Text Mode right in right border / hblank of line 106 (18 cyc)
+    ; Switch to Hires Text Mode (Font #1 at $4800) in hblank of line 106
     lda #$1B
     sta $d011
     lda #$C8
@@ -92,11 +99,19 @@ irq2_align:
     lda #$02
     sta $d018
 
+    ; Constant-time test: (current_part + 1) & 2 == 0 for Parts 0 & 3, != 0 for Parts 1 & 2!
+    ldx current_part
+    inx
+    txa
+    and #$02
+    beq irq2_full_copper
+    jmp irq2_short_header
+
+irq2_full_copper:
     lda #$6B
     cmp $d012
     bne irq2_sync
 irq2_sync:
-    ; Exact cycle 3 on badline 107!
     !for i in range(32) {
         lda copper_buf + i
         sta $d020
@@ -115,8 +130,23 @@ irq2_sync:
             nop
         }
     }
+    jmp irq2_finish
 
-    ; Line 139 (Row 11 starts): black background + enable sprites
+irq2_short_header:
+    ldx #$00
+irq2_sh_loop:
+    lda short_hdr_pal,x
+    sta $d020
+    sta $d021
+    ldy #$07
+irq2_sh_pad:
+    dey
+    bne irq2_sh_pad
+    inx
+    cpx #$06
+    bne irq2_sh_loop
+
+irq2_finish:
     lda #$00
     sta $d020
     sta $d021
@@ -137,11 +167,17 @@ irq2_sync:
     lda zp_a
     rti
 
-; --- IRQ 3: Line $B0 (176) - Divider & Big 1x2 Main Scroller (Font #2) ---
+short_hdr_pal:
+    !byte $09, $08, $07, $01, $08, $00
+
+; --- IRQ 3: Line $B0 (176) - Part 0 1x2 Scroller Switch (Font #2) ---
 irq3:
     sta zp_a
     stx zp_x
     sty zp_y
+
+    lda current_part
+    bne irq3_keep_3d
 
     lda #$B1
 irq3_wait:
@@ -162,6 +198,7 @@ irq3_div:
     lda scroll_x_reg
     sta $d016
 
+irq3_keep_3d:
     lda #<irq4
     sta $fffe
     lda #>irq4
@@ -176,7 +213,7 @@ irq3_div:
     lda zp_a
     rti
 
-; --- IRQ 4: Line $C3 (195) - Shimmering Horizon Bar above Water Reflection ---
+; --- IRQ 4: Line $C3 (195) - Horizon Bar & Scroller Mode for Rows 19..20 ---
 irq4:
     sta zp_a
     stx zp_x
@@ -195,6 +232,27 @@ irq4_pad:
     cpx #$08
     bne irq4_bar
 
+    lda current_part
+    beq irq4_water_mode
+
+    ; Parts 1, 2, 3: Giant 2x2 Multicolor Bevel Font (#3 at $7000) on Rows 19..20!
+    lda #$0C
+    sta $d018
+    lda #$09
+    sta $d022
+    lda #$01
+    sta $d023
+    lda sc2x2_reg
+    sta $d016
+    jmp irq4_next
+
+irq4_water_mode:
+    lda #$04
+    sta $d018
+    lda scroll_x_reg
+    sta $d016
+
+irq4_next:
     lda #<irq5
     sta $fffe
     lda #>irq5
@@ -209,7 +267,7 @@ irq4_pad:
     lda zp_a
     rti
 
-; --- IRQ 5: Line $DB (219) - Restore Font #1 & 40-Column Mode ---
+; --- IRQ 5: Line $DB (219) - Restore Font #1 & Hires 40-Column Mode ---
 irq5:
     sta zp_a
     stx zp_x
@@ -234,7 +292,7 @@ irq5:
     lda zp_a
     rti
 
-; --- IRQ 6: Line $EA (234) - Reverse 1x1 Mini-Scroller ---
+; --- IRQ 6: Line $EA (234) - Reverse 1x1 Mini-Scroller on Row 23 ---
 irq6:
     sta zp_a
     stx zp_x
@@ -257,7 +315,7 @@ irq6:
     lda zp_a
     rti
 
-; --- IRQ 7: Line $F4 (244) - Bottom Copper Frame & CIA-Polled SID Music ---
+; --- IRQ 7: Line $F4 (244) - Bottom Copper Frame & Deadhead.sid 50Hz Playback ---
 irq7:
     sta zp_a
     stx zp_x
@@ -274,6 +332,10 @@ irq7_wait:
     ldx #$00
 irq7_bar:
     lda bot_bar_pal,x
+    ldy flash_timer
+    beq irq7_nof
+    lda #$07
+irq7_nof:
     sta $d020
     sta $d021
     ldy #$07
@@ -285,12 +347,9 @@ irq7_pad:
     cpx #$07
     bne irq7_bar
 
-    ; Poll CIA 1 Timer A ($DC04/$DC05 = $6C00 -> 35.64 Hz exact tempo)
-    lda $dc0d
-    and #$01
-    beq irq7_no_sid
+    ; Play Deadhead.sid at rock-solid 50 Hz PAL frame rate
     jsr SID_PLAY
-irq7_no_sid:
+
     inc frame_flag
 
     lda #<irq1

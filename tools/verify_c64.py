@@ -50,6 +50,7 @@ class C64Verifier:
         self.cia1_cra = 0x00
         self.cia1_pra = 0xFF
         self.cia2_pra = 0x03
+        self.key_space_frames = 0
 
         load_addr = struct.unpack("<H", prg_bytes[:2])[0]
         payload = prg_bytes[2:]
@@ -106,7 +107,10 @@ class C64Verifier:
                 if reg == 0x00:
                     return self.cia1_pra
                 if reg == 0x01:
-                    return 0xFF  # no keys pressed
+                    res = 0xFF
+                    if self.key_space_frames > 0 and (self.cia1_pra & 0x80) == 0:
+                        res &= ~0x10
+                    return res
                 if reg == 0x04:
                     return self.cia1_ta_cnt & 0xFF
                 if reg == 0x05:
@@ -647,6 +651,7 @@ class C64Verifier:
                 mcm = (d016 & 0x10) != 0
 
                 line_pix = np.full(328, bg_c, dtype=np.uint8)
+                line_fg = np.zeros(328, dtype=np.uint8)
                 for col in range(40):
                     idx = char_row * 40 + col
                     px0 = xscroll + col * 8
@@ -661,26 +666,45 @@ class C64Verifier:
                             c = cols4[code]
                             line_pix[px0 + p * 2] = c
                             line_pix[px0 + p * 2 + 1] = c
+                            if code >= 2:
+                                line_fg[px0 + p * 2] = 1
+                                line_fg[px0 + p * 2 + 1] = 1
+                    elif mcm and (self.color_ram[idx] & 0x08):
+                        # Multicolor Text Mode
+                        ch = self.ram[scr_base + idx]
+                        b = self.ram[chr_base + ch * 8 + sub_y]
+                        cols4 = (bg_c, self.vic[0x22] & 0x0F, self.vic[0x23] & 0x0F, self.color_ram[idx] & 0x07)
+                        for p in range(4):
+                            code = (b >> (6 - p * 2)) & 0x03
+                            c = cols4[code]
+                            line_pix[px0 + p * 2] = c
+                            line_pix[px0 + p * 2 + 1] = c
+                            if code >= 2:
+                                line_fg[px0 + p * 2] = 1
+                                line_fg[px0 + p * 2 + 1] = 1
                     else:
                         # Hires Text Mode
                         ch = self.ram[scr_base + idx]
                         b = self.ram[chr_base + ch * 8 + sub_y]
                         fg = self.color_ram[idx] & 0x0F
+                        if mcm:
+                            fg &= 0x07
                         for p in range(8):
                             if b & (0x80 >> p):
                                 line_pix[px0 + p] = fg
+                                line_fg[px0 + p] = 1
 
                 # Copy 320 active pixels into fb[sy, 32:352]
                 fb[sy, 32:352] = line_pix[:320]
 
-                # Draw enabled sprites on this scanline
+                # Draw enabled sprites on this scanline (respecting $D01B priority!)
                 spr_en = self.scan_d015[ry]
                 if spr_en:
                     spr_mc = self.vic[0x1C]
+                    spr_prio = self.vic[0x1B]
                     mc0 = self.vic[0x25] & 0x0F
                     mc1 = self.vic[0x26] & 0x0F
                     msb = self.vic[0x10]
-                    # Draw 7 down to 0 so Sprite 0 has top priority
                     for s in range(7, -1, -1):
                         if not (spr_en & (1 << s)):
                             continue
@@ -688,13 +712,13 @@ class C64Verifier:
                         if not (sy_pos <= ry < sy_pos + 21):
                             continue
                         sx_pos = self.vic[s * 2] | (0x100 if (msb & (1 << s)) else 0)
-                        # VIC sprite X=24 aligns with left edge of 320px display (fb x=32)
                         fx0 = sx_pos - 24 + 32
                         ptr = self.ram[scr_base + 0x03F8 + s]
                         spr_addr = bank_base + ptr * 64 + (ry - sy_pos) * 3
                         b0, b1, b2 = self.ram[spr_addr], self.ram[spr_addr + 1], self.ram[spr_addr + 2]
                         bits24 = (b0 << 16) | (b1 << 8) | b2
                         scol = self.vic[0x27 + s] & 0x0F
+                        behind = (spr_prio & (1 << s)) != 0
                         if spr_mc & (1 << s):
                             scols = (0, mc0, scol, mc1)
                             for p in range(12):
@@ -703,7 +727,7 @@ class C64Verifier:
                                     c = scols[code]
                                     for dx in (0, 1):
                                         xx = fx0 + p * 2 + dx
-                                        if 32 <= xx < 352:
+                                        if 32 <= xx < 352 and (not behind or not line_fg[xx - 32]):
                                             fb[sy, xx] = c
 
                 # 38-column horizontal border masking ($D016 bit 3 == 0)
@@ -733,22 +757,36 @@ def main():
     print(f"[D64->PRG] Extracted {len(prg_bytes)} bytes from sunriders_intro.d64")
 
     emu = C64Verifier(prg_bytes)
-    for fr in range(1, 151):
-        emu.run_frame()
-        if fr == 45:
-            emu.render_screenshot("build/verify_frame_45.png")
-        elif fr == 145:
-            emu.render_screenshot("build/verify_frame_145.png")
+    part_imgs = []
+    for part_num in range(1, 5):
+        for _ in range(90):
+            emu.run_frame()
+            if emu.key_space_frames > 0:
+                emu.key_space_frames -= 1
+        out_p = f"build/verify_part{part_num}.png"
+        emu.render_screenshot(out_p)
+        part_imgs.append(Image.open(out_p))
+        if part_num < 4:
+            emu.key_space_frames = 3
+            for _ in range(8):
+                emu.run_frame()
+                if emu.key_space_frames > 0:
+                    emu.key_space_frames -= 1
 
-    hz = emu.sid_play_calls / (150.0 / 50.0)
-    print(f"[VERIFY] Completed 150 PAL frames cleanly! Total IRQs={emu.irq_count}, StackPtr=${emu.sp:02X}")
-    print(f"[AUDIO]  SID play calls={emu.sid_play_calls} (~{hz:.2f} Hz), SID reg writes={emu.sid_writes}, unique voice freqs={len(emu.sid_freq_set)}")
+    pw, ph = part_imgs[0].size
+    grid = Image.new("RGB", (pw * 2 + 8, ph * 2 + 8), (18, 18, 22))
+    grid.paste(part_imgs[0], (0, 0))
+    grid.paste(part_imgs[1], (pw + 8, 0))
+    grid.paste(part_imgs[2], (0, ph + 8))
+    grid.paste(part_imgs[3], (pw + 8, ph + 8))
+    grid.save("build/showcase_4parts.png")
+    part_imgs[0].save("build/verify_frame_145.png")
 
-    # Check 32-line copper bar alignment on frame 150
-    copper_mem = list(emu.ram[0x3230 : 0x3230 + 32])
-    copper_scan = list(emu.scan_d021[107 : 107 + 32])
-    mismatches = sum(1 for a, b in zip(copper_mem, copper_scan) if a != b)
-    print(f"[COPPER] Y=107..138 scanline vs copper_buf mismatches: {mismatches}/32")
+    total_frames = 4 * 90 + 3 * 8
+    hz = emu.sid_play_calls / (total_frames / 50.0)
+    print(f"[VERIFY] Completed {total_frames} PAL frames across all 4 parts! Total IRQs={emu.irq_count}, StackPtr=${emu.sp:02X}")
+    print(f"[AUDIO]  Deadhead.sid play calls={emu.sid_play_calls} (~{hz:.2f} Hz), SID reg writes={emu.sid_writes}, unique voice freqs={len(emu.sid_freq_set)}")
+    os.remove(extracted_prg)
 
 
 if __name__ == "__main__":

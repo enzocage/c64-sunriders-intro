@@ -65,10 +65,10 @@ def main():
     # Add classic 0-block DEL directory art lines right after the main PRG entry
     add_dir_notes(d64_path, [
         "----------------",
-        "COOL TIMES II",
+        "SOLAR OVERDRIVE!",
+        "4-PART 3D DEMO",
+        "MUSIC: DEADHEAD",
         "FELIX SCHMIDT 87",
-        "----------------",
-        "LOAD \"*\",8,1 RUN",
     ])
 
     # Validate & list D64 via c1541

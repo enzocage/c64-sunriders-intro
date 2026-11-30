@@ -1,17 +1,17 @@
-# The Sunriders — C64 Assembler Intro (`D64`)
+# The Sunriders — "Solar Overdrive" 4-Part 3D C64 Demo (`D64`)
 
-Classic 1987/88-style **Commodore 64 (PAL, 6510 Assembler)** cracktro/demo intro for **The Sunriders**, featuring **Felix Schmidt's** original 1987 SID tune ***Cool Times II***.
+Multi-part **Commodore 64 (PAL, 6510 Assembler)** trackmo/demo for **The Sunriders**, featuring real-time 3D animations, four authentic C64 demoscene fonts, and **Felix Schmidt's** 1987 SID soundtrack ***Deadhead***.
 
-![The Sunriders C64 Intro Screenshot](build/verify_frame_145.png)
+![The Sunriders Solar Overdrive 4-Part 3D Demo](build/showcase_4parts.png)
 
 ## Quick Start (Emulator & Real C64)
 
-- **Ready-to-run 1541 Disk Image:** [`sunriders_intro.d64`](sunriders_intro.d64) (`174,848` bytes, 35 tracks)
+- **1541 Disk Image:** [`sunriders_intro.d64`](sunriders_intro.d64) (`174,848` bytes, 35 tracks)
 - **Standalone PRG:** [`build/sunriders_intro.prg`](build/sunriders_intro.prg) (`$0801` BASIC `10 SYS 2064` stub)
 
 ### How to Run
 1. **VICE (`x64sc`), Denise, Hoxs64, VirtualC64, Ultimate64:**
-   Drag and drop `sunriders_intro.d64` into the emulator window (Autostart).
+   Drag and drop `sunriders_intro.d64` into the emulator window.
 2. **Manual C64 BASIC / 1541 / SD2IEC:**
    ```basic
    LOAD "*",8,1
@@ -21,38 +21,25 @@ Classic 1987/88-style **Commodore 64 (PAL, 6510 Assembler)** cracktro/demo intro
 ### Controls
 | Input | Action |
 |---|---|
-| `SPACE` / **Joystick Port 2 Fire** | Cycle color themes (*Solar Gold*, *Cyber Plasma*, *Chrome Ice*, *Synthwave Sunset*) |
-| `F1` | Pause / resume scrollers |
+| `SPACE` / **Joystick Port 2 Fire** | Advance immediately to the next Demo Part |
+| `1`, `2`, `3`, `4` | Jump directly to **Part 1–4** |
+| `T` / `F3` | Cycle color themes (*Solar Gold*, *Cyber Plasma*, *Chrome Ice*, *Synthwave Sunset*) |
+| `F1` | Pause / resume scrollers & auto-part timer |
 
 ---
 
-## Technical Highlights
+## The 4 Demo Parts
 
-- **7-Stage PAL Raster IRQ Chain (`$FFFE/$FFFF`, `$01 = $35`):**
-  - **Multicolor Bitmap Logo (`Rows 0–6`):** Converted from [`sunriders.jpeg`](sunriders.jpeg) using per-cell optimal 4-color Pepto PAL quantization (`$4400` video matrix, `$6000` bitmap in VIC Bank 1).
-  - **Double-IRQ Stabilized 32-Line Copper Raster Bars (`Y = 107..138`):** Cycle-exact unrolled scanline renderer (`23` CPU cycles on badlines, `63` cycles on normal lines) with 3 overlapping sine-modulated bars and zero horizontal jitter.
-  - **Color-Washed Credits & Live 3-Voice SID VU Equalizer (`Rows 11–13`):** Rendered in `scrap_writer_iii_16` (`$4800`) with custom double-LED bar glyphs (`$60..$68`) driven directly by *Cool Times II*'s voice frequency shadow registers (`$CDF5`, `$CDFC`, `$CE03`).
-  - **1x2 Main Scroller + Real-Time Water Reflection (`Rows 16–20`):** Smooth 50 FPS `$D016` fine-scrolling in `devils_collection_25_y` (`$5000`) with dynamic speed control codes (`1/2/3 px/frame`), separated by a shimmering raster horizon bar (`Row 18`) above a vertically mirrored, scanline-dithered water reflection.
-  - **Reverse 1x1 Mini-Scroller (`Row 23`) & Twinkling Parallax Starfield (`Rows 14 & 22`).**
-  - **8 Multicolor 3D Lissajous Sprites (`$5800`):** Depth-scaled glossy orbs weaving both **in front of** (`Sprites 0–3`) and **behind** (`Sprites 4–7`, `$D01B = $F0`) the text and scrollers.
-- **Authentic CIA-Timed SID Playback (35.64 Hz, Zero Raster Jitter):**
-  - [`Cool_Times_II.sid`](Cool_Times_II.sid) (*Felix Schmidt, 1987*) is embedded at `$7000..$9BD4` in the PRG (keeping the file strictly below `$A000` BASIC ROM during `LOAD`), relocated on startup to `$A000..$CBD4`, and clocked via **CIA 1 Timer A underflow polling** (`$DC04/$DC05 = $6C00` -> `35.64 Hz`) in the bottom border so CIA interrupts never disturb raster splits.
-
-## Memory Map
-
-| Range | Purpose |
-|---|---|
-| `$0002..$002A` | Intro Zero-Page state (isolated from SID ZP `$01`, `$A5..$AC`) |
-| `$0801..$080F` | BASIC `10 SYS 2064` stub |
-| `$0810..$1CC0` | 6510 code, 7-stage raster IRQs, effects, sine/color tables & scrolltexts |
-| `$3000..$324F` | Logo Screen/Color RAM init data & 32-byte `copper_buf` |
-| `$4000..$7FFF` | **VIC-II Bank 1:** `$4000` Text Screen, `$4400` Logo Screen, `$4800` Font #1 (`1x1`), `$5000` Font #2 (`1x2` + mirror), `$5800` 16 Multicolor Sprites, `$6000` Logo Bitmap |
-| `$7000..$9BD4` | Embedded SID payload in PRG (copied to `$A000..$CBD4` at boot) |
-| `$A000..$CEFF` | *Cool Times II* SID code, music data & runtime workspace |
+1. **Part 1 — 3D Vector-Ball Cube & Water Reflection**
+   - Perspective-projected, painter-Z-sorted **3D Vector-Ball Cube** (`$D01B` depth priority weaving spheres in front of and behind text), Double-IRQ stabilized **32-line sine copper raster bars**, live 3-channel SID VU equalizer, and bold `1x2` scroller (`devils_collection_25_y`) with a real-time vertically mirrored water reflection.
+2. **Part 2 — Real-Time 6510 3D Perspective Wireframe & 2x2 Multicolor Font**
+   - 3-axis perspective **3D Diamond-Octahedron Wireframe** rasterized live on the 6510 CPU into a `2x2` quadrant subpixel canvas (`17` binary-subdivided points per edge + dirty-cell erase for 50 FPS), flanked by 8 spinning 3D gyro-stars, above a giant **`2x2` (`16x16`) multicolor chiselled bevel scroller** (`shackled_xy_multi`).
+3. **Part 3 — 3D Perspective Radial Vortex Tunnel & Flying "SUNRIDER" Sprites**
+   - Polar `(angle, 1/z)` **3D Perspective Vortex Tunnel** shaded across 360 character cells using a 32-step periodic Bayer-dither ramp, while 8 chiselled multicolor **`S-U-N-R-I-D-E-R`** sprites undulate in a 3D sine wave above the `2x2` multicolor scroller.
+4. **Part 4 — 3D DNA Double-Helix & Hall-of-Fame Greetings Finale**
+   - Music-energized copper plasma bars, perspective Z-sorted **3D Rotating DNA Double-Helix**, typewriter-wiped scene greetings pages (`geometrisch_4` & `scrap_writer_iii_16`), live 3-voice SID VU meter, `2x2` multicolor scroller, and reverse `1x1` mini-scroller.
 
 ## Building from Source
-
-Requirements: **Python 3.10+** (`pillow`, `numpy`), **Node.js** (`c64jasm`), and VICE `c1541` (on `PATH` or under `tools/vice/`).
 
 ```bash
 npm install --prefix tools
