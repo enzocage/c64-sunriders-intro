@@ -1,0 +1,13 @@
+# Local tool installations & caches
+tools/node_modules/
+tools/vice/
+__pycache__/
+*.pyc
+
+# Intermediate build artifacts (keep final PRG & verification screenshot)
+build/*.bin
+build/*.asm
+build/labels.txt
+build/logo_preview.png
+build/verify_frame_45.png
+build/extracted_from_d64.prg
