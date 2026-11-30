@@ -1,13 +1,39 @@
-# The Sunriders — "Solar Overdrive" 4-Part 3D C64 Demo (`D64`)
+# The Sunriders — Commodore 64 Assembler Demos (`D64`)
 
-Multi-part **Commodore 64 (PAL, 6510 Assembler)** trackmo/demo for **The Sunriders**, featuring real-time 3D animations, four authentic C64 demoscene fonts, and **Felix Schmidt's** 1987 SID soundtrack ***Deadhead***.
+Two multi-part **Commodore 64 (PAL, 6510 Assembler)** demos for **The Sunriders**, featuring real-time 3D animations, authentic C64 demoscene typography, and **Felix Schmidt** 1987 SID soundtracks.
+
+---
+
+## 1. "Anno 2026" — 6-Part C64 Megademo (`sunriders_2026.d64`)
+
+Inspired by the top C64 demoscene productions of **2026** (*The Lab* / Elysium, *Next Round* / Performers, *Colors* / Lethargy, *50 Plasmas for Free*, *Meet Crest*, *Dane50*, and *Offline* / Fairlight), featuring the new **Sunriders** solar emblem (`logo2.jpg`), the Part-3 font suite (`shackled_xy_multi`, `geometrisch_4`, `scrap_writer_iii_16`), and Felix Schmidt's ***Suggest*** (`Suggest.sid`).
+
+![The Sunriders Anno 2026 6-Part C64 Demo](build_2026/showcase_6parts_2026.png)
+
+- **1541 Disk Image:** [`sunriders_2026.d64`](sunriders_2026.d64) (`174,848` bytes, 35 tracks)
+- **Standalone PRG:** [`build_2026/sunriders_2026.prg`](build_2026/sunriders_2026.prg) (`2026 SYS 2064`)
+- **Controls:** `SPACE` / **Joy 2 Fire** (next part), `1`–`6` (jump directly to Part 1–6), `T` / `F3` (horizon color theme), `F1` (pause)
+
+### The 6 Parts (`sunriders_2026.d64`)
+1. **Part 1 — 2D Multi-Sine Color Plasma & Z-Sorted 3D Vector-Ball Cube**
+2. **Part 2 — Real-Time 8.8 Fixed-Point Affine Rotozoomer & 8 Spinning 3D Gyro-Stars**
+3. **Part 3 — Amiga-Style 3D Perspective Checkerboard Floor & Flying `"SUNRIDER"` Sky Sprites**
+4. **Part 4 — 3D Lambert-Shaded Solid Twister Column & Orbiting 3D DNA Double-Helix (`$D01B` priority)**
+5. **Part 5 — "The Lab" 3D Perspective Vector Crystal, 3-Channel SID Spectrum & Live Hex Frequency HUD**
+6. **Part 6 — 3D Perspective Radial Vortex Hyperspace & 2026 Scene Champions Plaque**
+
+---
+
+## 2. "Solar Overdrive" — 4-Part 3D C64 Demo (`sunriders_intro.d64`)
+
+Multi-part **Commodore 64 (PAL, 6510 Assembler)** trackmo/demo featuring real-time 3D animations, four authentic C64 demoscene fonts, and **Felix Schmidt's** 1987 SID soundtrack ***Deadhead***.
 
 ![The Sunriders Solar Overdrive 4-Part 3D Demo](build/showcase_4parts.png)
 
 ## Quick Start (Emulator & Real C64)
 
-- **1541 Disk Image:** [`sunriders_intro.d64`](sunriders_intro.d64) (`174,848` bytes, 35 tracks)
-- **Standalone PRG:** [`build/sunriders_intro.prg`](build/sunriders_intro.prg) (`$0801` BASIC `10 SYS 2064` stub)
+- **1541 Disk Images:** [`sunriders_2026.d64`](sunriders_2026.d64) | [`sunriders_intro.d64`](sunriders_intro.d64)
+- **Standalone PRGs:** [`build_2026/sunriders_2026.prg`](build_2026/sunriders_2026.prg) | [`build/sunriders_intro.prg`](build/sunriders_intro.prg)
 
 ### How to Run
 1. **VICE (`x64sc`), Denise, Hoxs64, VirtualC64, Ultimate64:**
@@ -43,6 +69,12 @@ Multi-part **Commodore 64 (PAL, 6510 Assembler)** trackmo/demo for **The Sunride
 
 ```bash
 npm install --prefix tools
+
+# Build & verify "Anno 2026" (6-Part Demo -> sunriders_2026.d64)
+python build_2026.py
+python tools/verify_2026.py
+
+# Build & verify "Solar Overdrive" (4-Part Demo -> sunriders_intro.d64)
 python build.py
 python tools/verify_c64.py
 ```

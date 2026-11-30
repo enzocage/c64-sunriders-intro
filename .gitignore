@@ -4,7 +4,7 @@ tools/vice/
 __pycache__/
 *.pyc
 
-# Intermediate build artifacts (keep final PRG & 4-part showcase screenshot)
+# Intermediate build artifacts (keep final PRGs & showcase screenshots)
 build/*.bin
 build/*.asm
 build/labels.txt
@@ -13,3 +13,10 @@ build/verify_frame_45.png
 build/verify_frame_145.png
 build/verify_part*.png
 build/extracted_from_d64.prg
+
+build_2026/*.bin
+build_2026/*.asm
+build_2026/labels.txt
+build_2026/logo2_preview.png
+build_2026/verify_p*.png
+build_2026/extracted_2026.prg
