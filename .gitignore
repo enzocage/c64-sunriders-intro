@@ -20,3 +20,10 @@ build_2026/labels.txt
 build_2026/logo2_preview.png
 build_2026/verify_p*.png
 build_2026/extracted_2026.prg
+
+build_4/*.bin
+build_4/*.asm
+build_4/labels.txt
+build_4/all_8_logos_c64_preview.png
+build_4/verify_p*.png
+build_4/extracted_4.prg
